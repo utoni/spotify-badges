@@ -703,8 +703,9 @@ dependencies = [
 
 [[package]]
 name = "spotify-badges"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
+ "async-lock",
  "base64",
  "form_urlencoded",
  "serde",

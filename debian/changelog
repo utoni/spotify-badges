@@ -1,3 +1,9 @@
+spotify-badges (0.0.2) stable; urgency=medium
+
+  * Update packaging.
+
+ -- Toni Uhlig <matzeton@googlemail.com>  Sun, 29 Nov 2026 15:13:25 +0100
+
 spotify-badges (0.0.1) stable; urgency=medium
 
   * Initial release.

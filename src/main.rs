@@ -105,7 +105,7 @@ async fn route(cfg: &Arc<config::Config>, path: &str, query: &str) -> Response {
         "/api/auth" => auth_route(cfg, query).await,
         "/api/now-playing" | "/now-playing" => {
             let c = cfg.clone();
-            let track = smol::unblock(move || spotify::get_now_playing(&c, false)).await;
+            let track = spotify::get_now_playing(&c, false).await;
             let mut r = Response::new(
                 "200 OK",
                 "application/json",
@@ -122,7 +122,7 @@ async fn route(cfg: &Arc<config::Config>, path: &str, query: &str) -> Response {
         }
         "/api/now-playing.svg" | "now-playing.svg" => {
             let c = cfg.clone();
-            let track = smol::unblock(move || spotify::get_now_playing(&c, true)).await;
+            let track = spotify::get_now_playing(&c, true).await;
             let mut r = Response::new("200 OK", "image/svg+xml", view::player(&track));
             r.headers.push(("Cache-Control", "s-maxage=1".into()));
             r
@@ -134,14 +134,11 @@ async fn route(cfg: &Arc<config::Config>, path: &str, query: &str) -> Response {
                 .and_then(|(_, v)| spotify::valid_time_range(&v))
                 .unwrap_or("medium_term");
             let c = cfg.clone();
-            let items = smol::unblock(move || {
-                if tracks {
-                    spotify::get_top_tracks(&c, range)
-                } else {
-                    spotify::get_top_artists(&c, range)
-                }
-            })
-            .await;
+            let items = if tracks {
+                spotify::get_top_tracks(&c, range).await
+            } else {
+                spotify::get_top_artists(&c, range).await
+            };
             let title = if tracks {
                 "Top 5 Tracks"
             } else {
@@ -172,11 +169,11 @@ async fn auth_route(cfg: &Arc<config::Config>, query: &str) -> Response {
             .map(|(_, v)| v.into_owned())
     };
     if let (Some(code), Some(state)) = (param("code"), param("state")) {
-        if !cfg.tokens.consume_state(&state) {
+        if !cfg.tokens.consume_state(&state).await {
             return auth_page("403 Forbidden", "Invalid or expired state. Start again.");
         }
         let c = cfg.clone();
-        return match smol::unblock(move || spotify::exchange_code(&c, &code)).await {
+        return match spotify::exchange_code(&c, &code).await {
             Some(_) => auth_page(
                 "200 OK",
                 "Authorization successful. The new refresh token is active.",
@@ -185,7 +182,7 @@ async fn auth_route(cfg: &Arc<config::Config>, query: &str) -> Response {
         };
     }
     match param("secret") {
-        Some(s) if auth::ct_eq(&s, &cfg.auth_secret) => match cfg.tokens.new_state() {
+        Some(s) if auth::ct_eq(&s, &cfg.auth_secret) => match cfg.tokens.new_state().await {
             Some(state) => Response::redirect(&spotify::authorize_url(cfg, &state)),
             None => auth_page("500 Internal Server Error", "Cannot generate state."),
         },

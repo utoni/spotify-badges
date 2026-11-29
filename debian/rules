@@ -7,11 +7,11 @@ export CARGO_TARGET_DIR := $(CURDIR)/target
 
 override_dh_auto_build:
 	rm -rf target debian/cargo
-	cargo build --release --locked
+	./build_release_nightly.sh
 
 override_dh_auto_install:
 	install -D -m0644 spotify-badges.service debian/spotify-badges/usr/lib/systemd/system/spotify-badges.service
-	install -D -m0755 target/release/spotify-badges debian/spotify-badges/usr/bin/spotify-badges
+	install -D -m0755 target/x86_64-unknown-linux-gnu/release/spotify-badges debian/spotify-badges/usr/bin/spotify-badges
 
 override_dh_auto_clean:
 	rm -rf target debian/cargo

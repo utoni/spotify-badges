@@ -1,16 +1,16 @@
+use async_lock::RwLock;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::PathBuf;
-use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 const STATE_TTL: Duration = Duration::from_secs(600);
 const MAX_PENDING_STATES: usize = 32;
 
 pub struct TokenStore {
-    refresh: Mutex<String>,
-    access: Mutex<Option<(String, Instant)>>,
-    states: Mutex<Vec<(String, Instant)>>,
+    refresh: RwLock<String>,
+    access: RwLock<Option<(String, Instant)>>,
+    states: RwLock<Vec<(String, Instant)>>,
     file: Option<PathBuf>,
 }
 
@@ -25,20 +25,24 @@ impl TokenStore {
             println!("Using refresh token from file {:?}", file);
         }
         Self {
-            refresh: Mutex::new(stored.unwrap_or(env_token)),
-            access: Mutex::new(None),
-            states: Mutex::new(Vec::new()),
+            refresh: RwLock::new(stored.unwrap_or(env_token)),
+            access: RwLock::new(None),
+            states: RwLock::new(Vec::new()),
             file,
         }
     }
 
-    pub fn refresh_token(&self) -> String {
-        self.refresh.lock().unwrap().clone()
+    pub async fn refresh_token(&self) -> String {
+        self.refresh.read().await.clone()
     }
 
-    pub fn set_refresh_token(&self, token: &str) {
-        *self.refresh.lock().unwrap() = token.to_string();
-        *self.access.lock().unwrap() = None;
+    pub async fn set_refresh_token(&self, token: &str) {
+        let mut refresh = self.refresh.write().await;
+        let mut access = self.access.write().await;
+        *refresh = token.to_string();
+        *access = None;
+        drop(access);
+        drop(refresh);
         let Some(path) = &self.file else { return };
         if let Err(e) = write_private(path, token) {
             eprintln!("Cannot persist refresh token to {}: {e}", path.display());
@@ -47,28 +51,28 @@ impl TokenStore {
         }
     }
 
-    pub fn cached_access_token(&self) -> Option<String> {
+    pub async fn cached_access_token(&self) -> Option<String> {
         self.access
-            .lock()
-            .unwrap()
+            .read()
+            .await
             .as_ref()
             .filter(|(_, exp)| *exp > Instant::now())
             .map(|(t, _)| t.clone())
     }
 
-    pub fn cache_access_token(&self, token: &str, expires_in: u64) {
+    pub async fn cache_access_token(&self, token: &str, expires_in: u64) {
         let ttl = Duration::from_secs(expires_in.saturating_sub(60));
-        *self.access.lock().unwrap() = Some((token.to_string(), Instant::now() + ttl));
+        *self.access.write().await = Some((token.to_string(), Instant::now() + ttl));
     }
 
-    pub fn invalidate_access_token(&self) {
-        *self.access.lock().unwrap() = None;
+    pub async fn invalidate_access_token(&self) {
+        *self.access.write().await = None;
     }
 
-    pub fn new_state(&self) -> Option<String> {
+    pub async fn new_state(&self) -> Option<String> {
         let state = random_hex()?;
         let now = Instant::now();
-        let mut states = self.states.lock().unwrap();
+        let mut states = self.states.write().await;
         states.retain(|(_, t)| now.duration_since(*t) < STATE_TTL);
         if states.len() >= MAX_PENDING_STATES {
             states.remove(0);
@@ -77,9 +81,9 @@ impl TokenStore {
         Some(state)
     }
 
-    pub fn consume_state(&self, state: &str) -> bool {
+    pub async fn consume_state(&self, state: &str) -> bool {
         let now = Instant::now();
-        let mut states = self.states.lock().unwrap();
+        let mut states = self.states.write().await;
         states.retain(|(_, t)| now.duration_since(*t) < STATE_TTL);
         match states.iter().position(|(s, _)| ct_eq(s, state)) {
             Some(i) => {
