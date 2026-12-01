@@ -1,6 +1,7 @@
 use crate::auth::TokenStore;
 use std::env;
 use std::path::PathBuf;
+use std::process::exit;
 
 pub struct Config {
     pub client_id: String,
@@ -55,6 +56,12 @@ impl Config {
                     .map(|d| format!("{}/refresh_token", d.trim_end_matches('/')))
             })
             .map(PathBuf::from);
+        if get("SPOTIFY_CLIENT_ID").is_empty() || get("SPOTIFY_CLIENT_SECRET").is_empty() {
+            eprintln!(
+                "Required environment variable SPOTIFY_CLIENT_ID or SPOTIFY_CLIENT_SECRET empty!"
+            );
+            exit(1);
+        }
 
         Self {
             client_id: get("SPOTIFY_CLIENT_ID"),

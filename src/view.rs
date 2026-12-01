@@ -71,6 +71,7 @@ fn progress(playing: bool, progress: u64, duration: u64) -> String {
 .progress {{ position: relative; width: 100%; height: 3px; background: #EAEAEA; overflow: hidden; border-radius: 3px; }}
 .progress:before {{ position: absolute; top: 0; left: 0; content: ''; width: 100%; height: 100%; background-color: {color}; transform: translateX(-100%); animation: progress {duration}ms linear; animation-delay: -{progress}ms; animation-play-state: {state}; border-radius: 3px; }}
 @keyframes progress {{ 0% {{ transform: translateX(-100%); }} 100% {{ transform: translateX(0); }} }}
+@media (prefers-color-scheme: dark) {{ .progress {{ background: #3a3a3a; }} }}
 </style>
 <div class="progress"></div>"#
     )
@@ -90,6 +91,10 @@ fn track_info(track: &str, artist: &str) -> String {
 .track-info {{ position: relative; width: 100%; white-space: nowrap; }}
 .track-info:after {{ position: absolute; top: 0; right: 0; display: block; content: ''; height: 100%; width: 40px; background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 1)); }}
 .track-info-artist {{ color: #707070; }}
+@media (prefers-color-scheme: dark) {{
+.track-info:after {{ background: linear-gradient(90deg, rgba(24, 24, 24, 0), rgba(24, 24, 24, 1)); }}
+.track-info-artist {{ color: #a0a0a0; }}
+}}
 </style>
 <div class="track-info"><span class="track-info-composition">{}</span>{artist}</div>"#,
         escape(track)
@@ -147,6 +152,10 @@ pub fn player(p: &TrackInfo) -> String {
 @keyframes disappear {{ 0% {{ opacity: 1; transform: translateY(0); }} 100% {{ opacity: 0; transform: translateY(100%); }} }}
 @keyframes shift-5 {{ 0% {{ transform: translateY(0); }} 100% {{ transform: translateY(5px); }} }}
 @keyframes shift-half {{ 0% {{ transform: translateY(-50%); }} 100% {{ transform: translateY(0); }} }}
+@media (prefers-color-scheme: dark) {{
+.frame {{ background-color: #181818; color: #e6e6e6; }}
+.frame-body-status-playing svg path {{ stroke: #e6e6e6; }}
+}}
 </style>
 <div class="frame" xmlns="http://www.w3.org/1999/xhtml">
 <div class="frame-image">{image}</div>
@@ -162,7 +171,7 @@ pub fn top_list(title: &str, items: &[TopItem]) -> String {
     let row = 28;
     let height = 44 + row * items.len().max(1) as u32;
     let rows: String = if items.is_empty() {
-        r##"<text x="16" y="56" fill="#707070" font-size="14">No data</text>"##.to_string()
+        r##"<text class="sub" x="16" y="56" font-size="14">No data</text>"##.to_string()
     } else {
         items
             .iter()
@@ -172,10 +181,10 @@ pub fn top_list(title: &str, items: &[TopItem]) -> String {
                 let sub = if it.subtitle.is_empty() {
                     String::new()
                 } else {
-                    format!(r##"<tspan fill="#707070"> – {}</tspan>"##, escape(&it.subtitle))
+                    format!(r##"<tspan class="sub"> – {}</tspan>"##, escape(&it.subtitle))
                 };
                 format!(
-                    r##"<text x="16" y="{y}" font-size="14" fill="#333"><tspan fill="#10a242" font-weight="600">{}.</tspan> {}{sub}</text>"##,
+                    r##"<text class="row" x="16" y="{y}" font-size="14"><tspan fill="#10a242" font-weight="600">{}.</tspan> {}{sub}</text>"##,
                     i + 1,
                     escape(&it.name)
                 )
@@ -184,7 +193,17 @@ pub fn top_list(title: &str, items: &[TopItem]) -> String {
     };
     format!(
         r##"<svg width="{width}" height="{height}" viewBox="0 0 {width} {height}" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">
-<rect width="{width}" height="{height}" rx="6" fill="#fff"/>
+<style>
+.bg {{ fill: #fff; }}
+.row {{ fill: #333; }}
+.sub {{ fill: #707070; }}
+@media (prefers-color-scheme: dark) {{
+.bg {{ fill: #181818; }}
+.row {{ fill: #e6e6e6; }}
+.sub {{ fill: #a0a0a0; }}
+}}
+</style>
+<rect class="bg" width="{width}" height="{height}" rx="6"/>
 <text x="16" y="28" font-size="16" font-weight="700" fill="#1ED760">{}</text>
 {rows}
 </svg>"##,
